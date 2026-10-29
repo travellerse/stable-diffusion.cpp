@@ -36,7 +36,9 @@ namespace sd::dgl::models {
         std::shared_ptr<::VAE> first_stage_model;
         sd::TilingConfig vae_tiling_params = {false, false, 0, 0, 0.5f, 0, 0, nullptr};
 
-        VAE(std::shared_ptr<ModelManager> manager, std::shared_ptr<SDBackendPool> backends);
+        VAE(std::shared_ptr<ModelManager> manager,
+            std::shared_ptr<SDBackendPool> backends,
+            SDBackendModule module = SDBackendModule::VAE);
         bool init(VAELoadParams params);
         bool init_tae(ModelLoadParams params, bool decode_only);
         int get_image_channels() const;

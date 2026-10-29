@@ -180,7 +180,10 @@ namespace sd::dgl {
         prepared.key                = normalized_model_params(params, prepared);
         prepared.key["decode_only"] = decode_only;
         prepared.load               = [params = std::move(params), decode_only](ResourceLoadRequest& request) mutable {
-            auto model = request.context.make_model<models::VAE>(request.weights_key);
+            // A decode-only TAE only ever produces step previews, so it gets its
+            // own backend module; a full TAE remains the VAE decoder.
+            const SDBackendModule module = decode_only ? SDBackendModule::PREVIEW_VAE : SDBackendModule::VAE;
+            auto model                   = request.context.make_model<models::VAE>(request.weights_key, module);
             if (!model->init_tae(std::move(params), decode_only))
                 throw std::runtime_error("cannot load TAE");
             return Value::object(std::move(model));

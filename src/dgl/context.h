@@ -2,6 +2,7 @@
 #define __SD_DGL_CONTEXT_H__
 
 #include <mutex>
+#include <utility>
 
 #include "core/file_access.h"
 #include "core/ggml_extend_backend.h"
@@ -56,9 +57,9 @@ namespace sd::dgl {
         sd::ParallelExecutor* tensor_executor() const { return model_execution_.tensor_executor.get(); }
         bool auto_fit() const { return auto_fit_; }
 
-        template <class T>
-        std::shared_ptr<T> make_model(const std::string& weights_key) const {
-            auto model = std::make_shared<T>(models, backends);
+        template <class T, class... Args>
+        std::shared_ptr<T> make_model(const std::string& weights_key, Args&&... args) const {
+            auto model = std::make_shared<T>(models, backends, std::forward<Args>(args)...);
             model->set_shared_weights(weights_key);
             model->configure_execution(model_execution_);
             return model;

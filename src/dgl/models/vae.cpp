@@ -17,9 +17,9 @@
 
 namespace sd::dgl::models {
 
-    VAE::VAE(std::shared_ptr<ModelManager> manager, std::shared_ptr<SDBackendPool> backends)
+    VAE::VAE(std::shared_ptr<ModelManager> manager, std::shared_ptr<SDBackendPool> backends, SDBackendModule module)
         : Model(std::move(manager)),
-          runtime_(*this, std::move(backends), ModelComponent::VAE, SDBackendModule::VAE, [this] { return build_runners(); }) {}
+          runtime_(*this, std::move(backends), ModelComponent::VAE, module, [this] { return build_runners(); }) {}
 
     int VAE::get_latent_channel() const {
         return find_model_definition(version())->geometry.latent_channels;
