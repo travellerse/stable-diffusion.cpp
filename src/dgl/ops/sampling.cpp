@@ -1,6 +1,11 @@
 #include "dgl/ops/sampling.h"
 
+#include <algorithm>
+#include <cinttypes>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 #include "core/util.h"
 #include "dgl/models/dit.h"
@@ -24,6 +29,50 @@ namespace sd::dgl::ops {
                                                         : "sigmas must be finite, nonnegative and strictly decreasing");
         }
         return sigmas;
+    }
+
+    // Diagnostic latent dump: enabled only when SD_DUMP_STEPS points at a directory.
+    // Writes raw f32 planes plus a jsonl manifest with shape/hash/stats so repeated
+    // runs can be compared step by step. Default runs are unaffected.
+    static void dump_debug_latent(const char* tag, int step, float sigma, const Tensor<float>& t) {
+        static const char* dump_dir = getenv("SD_DUMP_STEPS");
+        if (dump_dir == nullptr || t.empty()) {
+            return;
+        }
+        const auto& v = t.values();
+        char path[1024];
+        snprintf(path, sizeof(path), "%s/%s_s%03d.bin", dump_dir, tag, step);
+        FILE* f = fopen(path, "wb");
+        if (f != nullptr) {
+            fwrite(v.data(), sizeof(float), v.size(), f);
+            fclose(f);
+        }
+
+        uint64_t h    = 1469598103934665603ull;
+        double sum    = 0.0;
+        double sum2   = 0.0;
+        double maxabs = 0.0;
+        for (float value : v) {
+            uint32_t bits = 0;
+            memcpy(&bits, &value, sizeof(bits));
+            h           = (h ^ bits) * 1099511628211ull;
+            const double d = value;
+            sum += d;
+            sum2 += d * d;
+            maxabs = std::max(maxabs, std::fabs(d));
+        }
+        char mpath[1024];
+        snprintf(mpath, sizeof(mpath), "%s/manifest.jsonl", dump_dir);
+        FILE* mf = fopen(mpath, "a");
+        if (mf != nullptr) {
+            fprintf(mf, "{\"tag\":\"%s\",\"step\":%d,\"sigma\":%.9g,\"n\":%zu,\"shape\":[", tag, step, sigma, v.size());
+            for (int i = 0; i < t.dim(); ++i) {
+                fprintf(mf, "%s%" PRId64, i ? "," : "", t.shape()[i]);
+            }
+            fprintf(mf, "],\"fnv\":\"%016" PRIx64 "\",\"mean\":%.9g,\"rms\":%.9g,\"maxabs\":%.9g}\n",
+                    h, sum / (double) v.size(), std::sqrt(sum2 / (double) v.size()), maxabs);
+            fclose(mf);
+        }
     }
 
     static void validate_mask(const Tensor<float>& input, const SamplingOptions& options) {
@@ -84,8 +133,10 @@ namespace sd::dgl::ops {
 
             const auto observed_step = observation.step(sigma, step);
             observation.before_prediction(observed_step, x);
+            dump_debug_latent("lin", step.index, sigma, x);
             auto prediction = prediction_run.evaluate(x, sigma, step);
             step.blend_mask(prediction.pred);
+            dump_debug_latent("pred", step.index, sigma, prediction.pred);
             observation.after_prediction(observed_step, x, prediction);
             return prediction;
         };
