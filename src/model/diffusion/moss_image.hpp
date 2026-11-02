@@ -137,6 +137,9 @@ namespace MOSSImage {
             auto c      = ctx->ggml_ctx;
             auto linear = [&](const char* name, ggml_tensor* h) { return std::dynamic_pointer_cast<Linear>(blocks[name])->forward(ctx, h); };
             auto norm   = [&](const char* name, ggml_tensor* h) { return std::dynamic_pointer_cast<RMSNorm>(blocks[name])->forward(ctx, h); };
+            auto norm_affine = [&](const char* name, ggml_tensor* h, ggml_tensor* scale, ggml_tensor* shift) {
+                return std::dynamic_pointer_cast<RMSNorm>(blocks[name])->forward_affine(ctx, h, scale, shift);
+            };
             if (const char * dump_layers = getenv("SD_DUMP_X_LAYERS")) {
                 char want[32];
                 snprintf(want, sizeof(want), ",%" PRId64 ",", index);
@@ -150,8 +153,7 @@ namespace MOSSImage {
                     ggml_build_forward_expand(ctx->graph, x);
                 }
             }
-            auto y      = norm("norm1", x);
-            y           = ggml_ext_modulate(ctx, y, mod[0], mod[1]);
+            auto y      = norm_affine("norm1", x, mod[1], mod[0]);
             if (const char * dump_layers = getenv("SD_DUMP_NRM")) {
                 char want[32];
                 snprintf(want, sizeof(want), ",%" PRId64 ",", index);
@@ -180,8 +182,7 @@ namespace MOSSImage {
             y            = linear("proj.o", y);
             y            = ggml_mul(c, y, mod[2]);
             x            = ggml_add(c, x, y);
-            y            = norm("norm2", x);
-            y            = ggml_ext_modulate(ctx, y, mod[3], mod[4]);
+            y            = norm_affine("norm2", x, mod[4], mod[3]);
             auto up_gate = linear("proj.ffn_up_gate", y);
             y            = ggml_ext_situ(ctx, up_gate);
             y            = linear("proj.ffn_down", y);
@@ -250,10 +251,12 @@ namespace MOSSImage {
                 }
             }
             x          = ggml_ext_slice(ctx, x, 1, 0, image_len, false);
-            x          = std::dynamic_pointer_cast<RMSNorm>(blocks["final_norm_video"])->forward(ctx, x);
             auto shift = ggml_ext_slice(ctx, head, 0, 0, config.dim, false);
             auto scale = ggml_ext_slice(ctx, head, 0, config.dim, 2 * config.dim, false);
-            x          = ggml_ext_modulate(ctx, x, shift, scale);
+            if (ctx->graph != nullptr) {
+                ggml_build_forward_expand(ctx->graph, shift);
+            }
+            x          = std::dynamic_pointer_cast<RMSNorm>(blocks["final_norm_video"])->forward_affine(ctx, x, scale, shift);
             x          = linear("final_linear_video", x);
             return ggml_cont_4d(c, ggml_transpose(c, x), image->ne[0], image->ne[1], image->ne[2], image->ne[3]);
         }
