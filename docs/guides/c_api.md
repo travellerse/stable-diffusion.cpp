@@ -366,6 +366,13 @@ For SDXL's bundled VAE (no `vae_path`), generation emits
 
 | Key | Setter type | Operation |
 | --- | --- | --- |
+<<<<<<< HEAD
+=======
+| `adetail.args` | `string` | adetail |
+| `adetail.negative_prompt` | `string` | adetail |
+| `adetail.prompt` | `string` | adetail |
+| `attn_qk_mode` | `string` | context |
+>>>>>>> c04bd23 (feat: add experimental int8-qk attention switch)
 | `attn_scale` | `float` | context |
 | `audio_encoder_path` | `string` | context |
 | `audio_vae_path` | `string` | context |

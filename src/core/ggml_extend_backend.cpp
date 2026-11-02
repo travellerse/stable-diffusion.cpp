@@ -672,6 +672,19 @@ void sd_backend_set_buffer_cache_enabled(ggml_backend_t backend, bool enabled) {
     }
 }
 
+bool sd_backend_set_fa_int8_qk(int mode) {
+    using SetFaInt8Qk = void (*)(int);
+    for (size_t i = 0; i < ggml_backend_reg_count(); ++i) {
+        auto fn = reinterpret_cast<SetFaInt8Qk>(
+            ggml_backend_reg_get_proc_address(ggml_backend_reg_get(i), "ggml_backend_vk_set_fa_int8_qk"));
+        if (fn != nullptr) {
+            fn(mode);
+            return true;
+        }
+    }
+    return false;
+}
+
 void sd_backend_clear_buffer_cache(ggml_backend_t backend) {
     auto dev = backend != nullptr ? ggml_backend_get_device(backend) : nullptr;
     if (dev == nullptr) {

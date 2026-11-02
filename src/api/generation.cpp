@@ -42,6 +42,18 @@ namespace sd::api {
             execution.set("max_ram", settings.max_ram);
         if (settings.rpc_servers && *settings.rpc_servers && !add_rpc_devices(settings.rpc_servers))
             throw dgl::Error(SD_STATUS_LOAD_FAILED, "cannot register RPC devices");
+        // Experimental INT8-QK attention switch; the Vulkan backend exposes a setter
+        // through the generic proc-address mechanism, so other builds ignore it.
+        const std::string attn_qk_mode = settings.attn_qk_mode != nullptr ? settings.attn_qk_mode : "";
+        if (!attn_qk_mode.empty() && attn_qk_mode != "auto") {
+            if (attn_qk_mode != "fp16" && attn_qk_mode != "int8")
+                throw dgl::Error(SD_STATUS_INVALID_ARGUMENT, "attn_qk_mode expects auto, fp16 or int8");
+            const int mode = attn_qk_mode == "int8" ? 1 : 0;
+            if (sd_backend_set_fa_int8_qk(mode))
+                LOG_INFO("attn_qk_mode: %s", attn_qk_mode.c_str());
+            else if (mode == 1)
+                LOG_WARN("attn_qk_mode=int8 requested, but this build has no Vulkan backend; option ignored");
+        }
     }
 
     static bool contains_audio_vae(const ModelLoader& metadata, SDVersion version) {

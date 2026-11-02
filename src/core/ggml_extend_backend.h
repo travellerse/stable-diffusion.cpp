@@ -106,6 +106,10 @@ ggml_backend_buffer_t sd_backend_dev_buffer_from_host_ptr(ggml_backend_dev_t dev
 ggml_backend_t sd_backend_cpu_init();
 bool sd_backend_cpu_set_n_threads(ggml_backend_t backend_cpu, int n_threads);
 void sd_backend_set_buffer_cache_enabled(ggml_backend_t backend, bool enabled);
+
+// Experimental Vulkan INT8-QK flash attention switch (1 = int8, 0 = fp16).
+// Returns false when no loaded backend exposes the setter.
+bool sd_backend_set_fa_int8_qk(int mode);
 void sd_backend_clear_buffer_cache(ggml_backend_t backend);
 bool sd_backend_get_buffer_cache_memory(ggml_backend_dev_t device, size_t& free_bytes, size_t& total_bytes, size_t& cached_bytes);
 void sd_backend_set_buffer_cache_limit(ggml_backend_dev_t device, size_t bytes);
