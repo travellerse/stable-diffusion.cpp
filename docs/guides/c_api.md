@@ -427,6 +427,7 @@ For SDXL's bundled VAE (no `vae_path`), generation emits
 | `fps` | `int` | video |
 | `height` | `int` | image, video |
 | `high_noise_diffusion_model_path` | `string` | context |
+| `idle_component_policy` | `string` | context |
 | `image` | `tensor` | upscale |
 | `init_image` | `tensor` | image, video |
 | `linear_scale` | `float` | context |

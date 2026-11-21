@@ -32,6 +32,7 @@ namespace sd::api {
         if (settings.linear_type)
             execution.set("linear_type", settings.linear_type);
         execution.set("conditioning_cache_size", std::to_string(settings.conditioning_cache_size));
+        execution.set("idle_component_policy", sd_idle_component_policy_name(settings.idle_component_policy));
         for (const auto& [key, enabled] : std::map<std::string, bool>{
                  {"auto_fit", settings.auto_fit}, {"batched_cfg", settings.batched_cfg}, {"enable_mmap", settings.enable_mmap}, {"eager_load", settings.eager_load}, {"disable_prefetch", settings.disable_prefetch}, {"disable_segmented_compute", settings.disable_segmented_compute}})
             execution.set(key, enabled ? "true" : "false");

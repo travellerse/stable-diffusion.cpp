@@ -50,6 +50,16 @@ namespace sd::dgl {
         return true;
     }
 
+    void Context::apply_idle_component_policy() {
+        // 'memory' needs no extra work: a phase's compute staging is dropped when its
+        // runners end. 'release' additionally evicts idle model resources so their
+        // params are reloaded from the params backend or disk on the next use.
+        if (idle_component_policy_ != SD_IDLE_COMPONENT_RELEASE)
+            return;
+        while (evict_idle_resource()) {
+        }
+    }
+
     void Context::unload_models() {
         const auto cached = resources.size();
         for (auto it = resources.begin(); it != resources.end();) {
@@ -123,6 +133,11 @@ namespace sd::dgl {
             if (!parse_strict_bool(value, enabled))
                 throw std::runtime_error("embed_metadata expects a boolean");
             embed_metadata = enabled;
+        } else if (key == "idle_component_policy") {
+            const auto policy = str_to_sd_idle_component_policy(value.c_str());
+            if (policy == SD_IDLE_COMPONENT_COUNT)
+                throw Error(SD_STATUS_INVALID_ARGUMENT, "idle_component_policy expects off, memory or release");
+            idle_component_policy_ = policy;
         } else if (key == "linear_type") {
             SDBackendAssignment assignment;
             std::string error;
@@ -204,6 +219,7 @@ namespace sd::dgl {
     }
 
     Value Context::load(const Registry::Entry& registration, Values& args, bool prepare_only) {
+        apply_idle_component_policy();
         const auto& [name, operation] = registration;
         const auto kind               = operation.output.type.kind;
         nlohmann::json key            = {{"operation", name}};

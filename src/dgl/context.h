@@ -6,6 +6,7 @@
 
 #include "core/file_access.h"
 #include "core/ggml_extend_backend.h"
+#include "core/option_types.h"
 #include "dgl/models/model_base.h"
 #include "model_manager.h"
 #include "registry.h"
@@ -51,6 +52,7 @@ namespace sd::dgl {
         void finish_resource_loading(const Value& value) const;
         Value derive_model(const Value& base, std::shared_ptr<const models::LoraConfig> loras);
         bool evict_idle_resource();
+        void apply_idle_component_policy();
         void prune_expired_resources();
         void unload_models();
 
@@ -69,6 +71,7 @@ namespace sd::dgl {
         std::optional<Value> find_resource(const ResourceKey& identity, const std::string& revision, const std::string& lora_revision, uint64_t last_use);
         Value cache_resource(ResourceKey identity, std::string revision, std::string lora_revision, ModelLoader::Dependencies dependencies, Value value, uint64_t last_use);
         bool auto_fit_ = true;
+        sd_idle_component_policy_t idle_component_policy_ = SD_IDLE_COMPONENT_OFF;
         models::ModelExecutionOptions model_execution_;
         SDBackendAssignment linear_type_;
         size_t conditioning_cache_size_;
