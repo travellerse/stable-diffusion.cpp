@@ -45,9 +45,21 @@ PromptImageCallbackGuard::~PromptImageCallbackGuard() {
     sd_set_prompt_image_callback(ctx_, nullptr, nullptr);
 }
 
+std::string server_preview_mode_error(const ServerRuntime& runtime, const std::string& mode) {
+    if (mode == "tae" && runtime.ctx_params->taesd_path.empty()) {
+        return "preview=tae requires a TAE model; load one with --taesd, or use preview=proj/vae/none";
+    }
+    return {};
+}
+
 bool validate_server_img_gen_request(const ServerRuntime& runtime,
                                      const ImgGenJobRequest& request,
                                      std::string& error_message) {
+    const std::string preview_error = server_preview_mode_error(runtime, request.preview_mode);
+    if (!preview_error.empty()) {
+        error_message = preview_error;
+        return false;
+    }
     auto within_dimension_limit = [&](double value) {
         if (!std::isfinite(value) || value > k_max_generation_dimension) {
             error_message = "generation dimensions must not exceed " + std::to_string(k_max_generation_dimension);

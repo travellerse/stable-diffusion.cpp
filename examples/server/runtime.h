@@ -119,6 +119,11 @@ public:
 constexpr int k_max_generation_dimension = 4096;
 constexpr int k_max_adetailer_steps      = 100;
 
+/// Empty when the mode is servable by the loaded context. `preview=tae` without a
+/// TAE model currently decodes each step with the full VAE, which is several
+/// seconds per step; reject it instead of silently paying that cost.
+std::string server_preview_mode_error(const ServerRuntime& runtime, const std::string& mode);
+
 bool validate_server_img_gen_request(const ServerRuntime& runtime,
                                      const ImgGenJobRequest& request,
                                      std::string& error_message);

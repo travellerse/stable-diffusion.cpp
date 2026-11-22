@@ -183,9 +183,14 @@ static json make_vid_gen_features_json(bool high_noise) {
     };
 }
 
-static json make_preview_modes_json() {
+static json make_preview_modes_json(const ServerRuntime& runtime) {
     json modes = json::array();
     for (const char* name : example_options::preview_modes) {
+        // Without a TAE model `tae` silently decodes through the full VAE, which is
+        // several seconds per step; `vae` already exposes that path honestly.
+        if (std::string(name) == "tae" && runtime.ctx_params->taesd_path.empty()) {
+            continue;
+        }
         modes.push_back(name);
     }
     return modes;
@@ -382,7 +387,7 @@ static json make_capabilities_json(ServerRuntime& runtime) {
     result["features_by_mode"]       = features_by_mode;
     result["loras"]                  = available_loras;
     result["upscalers"]              = available_upscalers;
-    result["preview_modes"]          = make_preview_modes_json();
+    result["preview_modes"]          = make_preview_modes_json(runtime);
     return result;
 }
 
@@ -449,8 +454,13 @@ static bool parse_vid_gen_request(const json& body,
     if (!assign_output_options(request, output_format, output_compression, error_message)) {
         return false;
     }
-    request.preview_mode     = body.value("preview", std::string("none"));
-    request.preview_interval = body.value("preview_interval", 1);
+    request.preview_mode            = body.value("preview", std::string("none"));
+    request.preview_interval        = body.value("preview_interval", 1);
+    const std::string preview_error = server_preview_mode_error(runtime, request.preview_mode);
+    if (!preview_error.empty()) {
+        error_message = preview_error;
+        return false;
+    }
     // Intentionally disable prompt-embedded LoRA tag parsing for server APIs.
     if (!request.gen_params.resolve_and_validate(VID_GEN, "", runtime.ctx_params->hires_upscalers_dir, true)) {
         error_message = "invalid generation parameters";
