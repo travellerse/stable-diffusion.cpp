@@ -326,7 +326,7 @@ static void apply_recipe_defaults(const json& defaults, SDGenerationParams& para
 }
 
 static void apply_recipe_context(const json& settings, SDContextParams& params) {
-    check_keys(settings, {"vae_format", "model_args", "backend", "params_backend"});
+    check_keys(settings, {"vae_format", "model_args", "backend", "params_backend", "tae_preview_only"});
     if (settings.contains("vae_format")) {
         const auto format = settings.at("vae_format").get<std::string>();
         if (format != "auto" && format != "flux" && format != "sd3" && format != "flux2" && format != "wan")
@@ -345,6 +345,13 @@ static void apply_recipe_context(const json& settings, SDContextParams& params) 
     if (settings.contains("params_backend")) {
         if (!params.params_backend)
             params.params_backend = settings.at("params_backend").get<std::string>();
+    }
+    if (settings.contains("tae_preview_only")) {
+        // Loading any TAE sets use_tae, which otherwise makes it the final decoder even
+        // when a full VAE is also supplied. A recipe that ships both wants the TAE for
+        // step previews only.
+        if (!params.taesd_preview_only)
+            params.taesd_preview_only = settings.at("tae_preview_only").get<bool>();
     }
 }
 
