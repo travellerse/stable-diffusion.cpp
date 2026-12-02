@@ -273,10 +273,18 @@ bool read_safetensors_file(const std::string& file_path,
                             continue;
                         }
                         ComfyQuantConfig config;
-                        config.format            = item.value().value("format", "");
-                        config.convrot           = item.value().value("convrot", false);
-                        config.group_size        = item.value().value("convrot_groupsize", 0);
+                        config.format     = item.value().value("format", "");
+                        config.convrot    = item.value().value("convrot", false);
+                        if (config.format == "convrot_w4a4" || config.format == "asym_w4a8_int8") {
+                            // Packed W4 formats imply rotation, including legacy exports
+                            // without the INT8 convrot flag.
+                            config.convrot = true;
+                        }
+                        config.group_size        = item.value().value("convrot_groupsize", config.convrot ? 256 : 0);
                         config.weight_group_size = item.value().value("group_size", 0);
+                        if (config.format == "asym_w4a8_int8") {
+                            config.weight_group_size = item.value().value("group_size", 16);
+                        }
 #ifdef SD_USE_UPSTREAM_GGML
                         if (config.format == "int8_tensorwise") {
                             set_error(error,
@@ -337,7 +345,12 @@ bool read_safetensors_file(const std::string& file_path,
                 set_error(error, "size mismatch for tensor '" + name + "'");
                 return false;
             }
-            continue;
+            // Some exporters store the FP8 relative scales as raw uint8 bytes; the
+            // payload is identical, only the declared dtype differs.
+            if (!ends_with(name, ".weight_s_rel")) {
+                continue;
+            }
+            dtype = "F8_E4M3";
         }
 
         ggml_type type = safetensors_dtype_to_ggml_type(dtype);
@@ -424,7 +437,8 @@ bool read_safetensors_file(const std::string& file_path,
                                            : config->second.weight_group_size == 16 && input_features % 16 == 0 &&
                                                  matches(".weight_codebook", "F32", {16}) &&
                                                  (matches(".weight_s_channel", "F32", {n}) || matches(".weight_s_channel", "F32", {n, 1})) &&
-                                                 matches(".weight_s_rel", "F8_E4M3", {n, input_features / 16});
+                                                 (matches(".weight_s_rel", "F8_E4M3", {n, input_features / 16}) ||
+                                                  matches(".weight_s_rel", "U8", {n, input_features / 16}));
                     if (!valid) {
                         set_error(error, "invalid packed INT4 scales/codebook for tensor '" + name + "'");
                         return false;
